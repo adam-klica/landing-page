@@ -38,6 +38,14 @@ export async function GET(
       return NextResponse.json({ error: "Post not found" }, { status: 404 });
     }
 
+    // Nacrti su vidljivi samo urednicima
+    if (post.status !== "published") {
+      const gledalac = await getCurrentUser();
+      if (!gledalac || !["admin", "moderator", "editor"].includes(gledalac.role)) {
+        return NextResponse.json({ error: "Post not found" }, { status: 404 });
+      }
+    }
+
     return NextResponse.json({
       ...post,
       _id: post._id.toString(),

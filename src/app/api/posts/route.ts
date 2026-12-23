@@ -3,7 +3,7 @@ import { getCollection } from "@/lib/db";
 import { Post } from "@/models/Post";
 import { autoTranslate, translateHTML } from "@/lib/translate";
 import { type Locale } from "@/lib/i18n";
-import { requireEditor } from "@/lib/auth";
+import { requireEditor, getCurrentUser } from "@/lib/auth";
 import { ObjectId } from "mongodb";
 
 // GET - Fetch all posts (with optional filtering by type)
@@ -21,12 +21,17 @@ export async function GET(request: NextRequest) {
     const collection = await getCollection("posts");
 
     const query: any = {};
+    // Neprijavljeni i obicni korisnici vide SAMO objavljene objave (nacrti su samo za urednike)
+    const gledalac = await getCurrentUser();
+    const jeUrednik = !!gledalac && ["admin", "moderator", "editor"].includes(gledalac.role);
     // Only filter by type if provided and not "all"
     if (type && type !== "all") {
       query.type = type;
     }
     // Only filter by status if explicitly provided
-    if (status && status !== "") {
+    if (!jeUrednik) {
+      query.status = "published";
+    } else if (status && status !== "") {
       query.status = status;
     }
     // Filter by locale if provided

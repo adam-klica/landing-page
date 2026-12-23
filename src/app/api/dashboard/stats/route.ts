@@ -113,8 +113,6 @@ export async function GET() {
         _id: user._id.toString(),
         username: user.username,
         displayName: user.displayName || user.username,
-        email: user.email,
-        role: user.role,
         createdAt: user.createdAt,
       })),
     };

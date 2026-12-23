@@ -1,3 +1,4 @@
+import { limitiraj } from "@/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getCollection } from "@/lib/db";
 import bcrypt from "bcryptjs";
@@ -9,9 +10,13 @@ const LMS_URL = "https://edu.southadriaticskills.org/api/auth/register";
 const ECOMMERCE_URL = "https://market.southadriaticskills.org/api/user/register-with-role";
 const DMS_TOKEN_URL = "https://info.southadriaticskills.org/api/token/";
 const DMS_USERS_URL = "https://info.southadriaticskills.org/api/users/";
-const DMS_ADMIN_USERNAME = "lemiclemic";
-const DMS_ADMIN_PASSWORD = "automobi1";
+const DMS_ADMIN_USERNAME = process.env.DMS_ADMIN_USERNAME || "";
+const DMS_ADMIN_PASSWORD = process.env.DMS_ADMIN_PASSWORD || "";
 const REQUEST_TIMEOUT = 60000; // 1 minute timeout for each request
+
+function esc(v: unknown): string {
+  return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+}
 
 // Map our internal roles to LMS roles
 function mapToLMSRole(role: UserRole): "user" | "instructor" | "admin" {
@@ -115,6 +120,7 @@ export async function OPTIONS() {
 }
 
 export async function POST(request: NextRequest) {
+  { const lim = limitiraj(request, "register", 40, 10 * 60 * 1000); if (lim) return lim; }
   const startTime = Date.now();
   console.log("\n" + "=".repeat(80));
   console.log("🚀 REGISTRATION REQUEST STARTED");
@@ -148,7 +154,10 @@ export async function POST(request: NextRequest) {
     // Support both userName/userEmail (for external API calls) and username/email
     const username = body.username || body.userName;
     const email = body.email || body.userEmail;
-    const { password, displayName, organization, location, role_custom, interests, selectedPlatforms, role: requestedRole, platformRoles } = body;
+    const { password, displayName, organization, location, role_custom, interests, selectedPlatforms } = body;
+    // Sigurnost: uloga i platformske uloge se NE uzimaju od klijenta (UI ih ne salje); server dodjeljuje "user".
+    const requestedRole = undefined as unknown as string | undefined;
+    const platformRoles: any = undefined;
     
     // Determine which platforms to register on (default to all if not specified)
     const platforms = selectedPlatforms && Array.isArray(selectedPlatforms) && selectedPlatforms.length > 0
@@ -734,12 +743,12 @@ export async function POST(request: NextRequest) {
           <div style="text-align: center; margin-bottom: 30px;">
             <h1 style="color: #B53251; margin: 0; font-size: 28px;">Welcome to Adriatic Blue Growth Cluster!</h1>
           </div>
-          <p style="font-size: 16px; line-height: 1.6; color: #333;">Dear ${displayName || username},</p>
+          <p style="font-size: 16px; line-height: 1.6; color: #333;">Dear ${esc(displayName || username)},</p>
           <p style="font-size: 16px; line-height: 1.6; color: #333;">Thank you for registering with the Adriatic Blue Growth Cluster (ABGC) platform!</p>
           <p style="font-size: 16px; line-height: 1.6; color: #333;">Your registration has been successfully completed. You can now access all the features and services available on our platform.</p>
           <div style="background-color: #f8f9fa; padding: 20px; border-radius: 8px; margin: 25px 0; border-left: 4px solid #E23F65;">
-            <p style="margin: 8px 0; font-size: 15px;"><strong style="color: #333;">Username:</strong> <span style="color: #666;">${username}</span></p>
-            <p style="margin: 8px 0; font-size: 15px;"><strong style="color: #333;">Email:</strong> <span style="color: #666;">${email}</span></p>
+            <p style="margin: 8px 0; font-size: 15px;"><strong style="color: #333;">Username:</strong> <span style="color: #666;">${esc(username)}</span></p>
+            <p style="margin: 8px 0; font-size: 15px;"><strong style="color: #333;">Email:</strong> <span style="color: #666;">${esc(email)}</span></p>
             <p style="margin: 15px 0 8px 0; font-size: 15px;"><strong style="color: #333;">Registered Platforms:</strong></p>
             <ul style="margin: 8px 0; padding-left: 25px; color: #666;">
               ${platforms.includes("lms") && lmsSuccess ? "<li style='margin: 5px 0;'>✅ Learning Management System (LMS)</li>" : ""}
@@ -842,7 +851,7 @@ export async function POST(request: NextRequest) {
     const errorResponse = NextResponse.json(
       { 
         error: error.message || "Registration failed",
-        details: error.stack,
+        details: undefined,
         registrations: registrationResults,
       },
       { status: 500 }

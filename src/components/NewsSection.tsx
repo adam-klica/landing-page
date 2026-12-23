@@ -1,3 +1,4 @@
+import { kesirano } from "@/lib/ttlCache";
 import { Post } from "@/models/Post";
 import { getTranslations, type Locale } from "@/lib/getTranslations";
 import { getCollection } from "@/lib/db";
@@ -58,7 +59,7 @@ interface NewsSectionProps {
 }
 
 export async function NewsSection({ locale = "en" }: NewsSectionProps) {
-  const posts = await getLatestNews(locale);
+  const posts = await kesirano(`latestNews:${locale}`, 60_000, () => getLatestNews(locale), (p) => p.length > 0);
   const t = getTranslations(locale);
 
   return (

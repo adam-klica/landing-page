@@ -1,9 +1,11 @@
+import { limitiraj } from "@/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getCollection } from "@/lib/db";
 import crypto from "crypto";
 import { sendEmail } from "@/lib/email";
 
 export async function POST(request: NextRequest) {
+  { const lim = limitiraj(request, "forgot", 8, 3600000); if (lim) return lim; }
   try {
     const { email } = await request.json();
 

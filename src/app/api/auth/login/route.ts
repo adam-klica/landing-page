@@ -1,9 +1,11 @@
+import { limitiraj } from "@/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getCollection } from "@/lib/db";
 import bcrypt from "bcryptjs";
 import { createToken } from "@/lib/auth";
 
 export async function POST(request: NextRequest) {
+  { const lim = limitiraj(request, "login", 60, 600000); if (lim) return lim; }
   try {
     const body = await request.json();
     const { username, password } = body;
