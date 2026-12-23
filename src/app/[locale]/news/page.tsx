@@ -1,9 +1,11 @@
+import { kesirano } from "@/lib/ttlCache";
 import type { Metadata } from "next";
 import { Post } from "@/models/Post";
 import Link from "next/link";
 import { locales, localeHreflang, type Locale } from "@/lib/i18n";
 import { localeLink } from "@/lib/localeLink";
 import { getCollection } from "@/lib/db";
+import { OG_IMAGE } from "@/lib/seoMeta";
 import { getTranslations } from "@/lib/getTranslations";
 import Pagination from "@/components/Pagination";
 
@@ -32,6 +34,7 @@ export async function generateMetadata({
       title: t.newsPage.title,
       description: `Latest news from the Adriatic Blue Growth Cluster.`,
       url: `${BASE_URL}/${locale}/news`,
+      images: [OG_IMAGE],
     },
   };
 }
@@ -52,6 +55,7 @@ async function getNews(locale: Locale, page: number = 1, limit: number = 50) {
     const [posts, total] = await Promise.all([
       collection
         .find(query)
+        .project({ content: 0, excerpt: 0, "metadata.contentTranslations": 0, "metadata.excerptTranslations": 0 })
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -132,7 +136,7 @@ export default async function NewsPage({
   const page = parseInt(resolvedSearchParams.page || "1", 10);
   const t = getTranslations(locale);
   
-  const { posts, pagination } = await getNews(locale, page, 50);
+  const { posts, pagination } = await kesirano(`newsPage:${locale}:${page}`, 60_000, () => getNews(locale, page, 50), (r) => r.posts.length > 0);
 
   return (
     <main className="blog-archive container">

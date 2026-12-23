@@ -18,6 +18,8 @@ export async function POST(request: NextRequest) {
     let query: any = { isRead: false };
 
     if (groupId) {
+      const grupa = await db.collection("groups").findOne({ _id: new ObjectId(groupId), members: userId });
+      if (!grupa) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       query.groupId = new ObjectId(groupId);
       query.senderId = { $ne: userId };
     } else if (receiverId) {

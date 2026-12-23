@@ -1,9 +1,11 @@
+import { kesirano } from "@/lib/ttlCache";
 import type { Metadata } from "next";
 import { Post } from "@/models/Post";
 import Link from "next/link";
 import { locales, localeHreflang, type Locale } from "@/lib/i18n";
 import { localeLink } from "@/lib/localeLink";
 import { getCollection } from "@/lib/db";
+import { OG_IMAGE } from "@/lib/seoMeta";
 import { getTranslations } from "@/lib/getTranslations";
 import Pagination from "@/components/Pagination";
 
@@ -32,6 +34,7 @@ export async function generateMetadata({
       title: t.eventsPage.title,
       description: `Upcoming events from the Adriatic Blue Growth Cluster.`,
       url: `${BASE_URL}/${locale}/events`,
+      images: [OG_IMAGE],
     },
   };
 }
@@ -132,7 +135,7 @@ export default async function EventsPage({
   const page = parseInt(resolvedSearchParams.page || "1", 10);
   const t = getTranslations(locale);
   
-  const { posts, pagination } = await getEvents(locale, page, 50);
+  const { posts, pagination } = await kesirano(`eventsPage:${locale}:${page}`, 60_000, () => getEvents(locale, page, 50), (r) => r.posts.length > 0);
 
   return (
     <main className="blog-archive container">

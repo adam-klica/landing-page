@@ -1,3 +1,4 @@
+import { kesirano } from "@/lib/ttlCache";
 import { Post } from "@/models/Post";
 import { getTranslations, type Locale } from "@/lib/getTranslations";
 import { getCollection } from "@/lib/db";
@@ -58,7 +59,7 @@ interface EventsSectionProps {
 }
 
 export async function EventsSection({ locale = "en" }: EventsSectionProps) {
-  const posts = await getUpcomingEvents(locale);
+  const posts = await kesirano(`upcomingEvents:${locale}`, 60_000, () => getUpcomingEvents(locale), (p) => p.length > 0);
   const t = getTranslations(locale);
 
   return (

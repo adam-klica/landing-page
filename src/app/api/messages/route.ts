@@ -24,7 +24,11 @@ export async function GET(request: NextRequest) {
     let query: any = {};
 
     if (groupId) {
-      // Grupne poruke
+      // Grupne poruke: samo clanovi grupe
+      const grupa = await db.collection("groups").findOne({ _id: new ObjectId(groupId), members: userId });
+      if (!grupa) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
       query.groupId = new ObjectId(groupId);
     } else if (receiverId) {
       // Privatne poruke
@@ -49,12 +53,13 @@ export async function GET(request: NextRequest) {
     const messages = await db
       .collection("messages")
       .find(query)
-      .sort({ createdAt: beforeId ? -1 : 1 })
+      .sort({ createdAt: lastId ? 1 : -1 })
       .limit(limit)
       .toArray();
 
     // If loading older messages, reverse to maintain chronological order
-    if (beforeId) {
+    // (i pri prvom ucitavanju vracamo NAJNOVIJIH 30, hronoloskim redom)
+    if (!lastId) {
       messages.reverse();
     }
 

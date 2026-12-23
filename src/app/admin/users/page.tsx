@@ -6,6 +6,7 @@ import { AdminGuard } from "@/components/AdminGuard";
 import { getTranslations } from "@/lib/getTranslations";
 import { defaultLocale, type Locale } from "@/lib/i18n";
 import { getStoredCmsLocale } from "@/lib/cmsLocale";
+import { sanitizeHtml } from "@/lib/sanitizeHtml";
 
 const CMS_DEBUG = process.env.NEXT_PUBLIC_CMS_DEBUG === "1";
 
@@ -1069,7 +1070,7 @@ export default function UsersPage() {
                               <strong>{t.adminUsers.about}:</strong>
                               <div style={{ marginTop: "5px", padding: "10px", background: "white", borderRadius: "4px", maxHeight: "200px", overflow: "auto" }}>
                                 {user.about ? (
-                                  <div dangerouslySetInnerHTML={{ __html: user.about }} />
+                                  <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(user.about) }} />
                                 ) : (
                                   "-"
                                 )}
@@ -1123,7 +1124,7 @@ export default function UsersPage() {
                                   </div>
                                   {exp.description && (
                                     <div style={{ marginTop: "5px", fontSize: "12px" }}>
-                                      <div dangerouslySetInnerHTML={{ __html: exp.description }} />
+                                      <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(exp.description) }} />
                                     </div>
                                   )}
                                 </div>
@@ -1145,7 +1146,7 @@ export default function UsersPage() {
                                   </div>
                                   {edu.description && (
                                     <div style={{ marginTop: "5px", fontSize: "12px" }}>
-                                      <div dangerouslySetInnerHTML={{ __html: edu.description }} />
+                                      <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(edu.description) }} />
                                     </div>
                                   )}
                                 </div>

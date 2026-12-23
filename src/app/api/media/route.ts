@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth";
+import { requireEditor } from "@/lib/auth";
 import { getCollection } from "@/lib/db";
 import { Media } from "@/models/Media";
 
 export async function GET(request: NextRequest) {
   try {
-    await requireAdmin();
+    await requireEditor();
 
     const mediaCollection = await getCollection("media");
     const files = await mediaCollection

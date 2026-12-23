@@ -1,12 +1,14 @@
+import { limitiraj } from "@/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { getCollection } from "@/lib/db";
 import bcrypt from "bcryptjs";
 
 export async function POST(request: NextRequest) {
+  { const lim = limitiraj(request, "reset", 20, 60 * 60 * 1000); if (lim) return lim; }
   try {
     const { token, password } = await request.json();
 
-    if (!token || !password) {
+    if (!token || !password || typeof token !== "string" || typeof password !== "string") {
       return NextResponse.json(
         { error: "Token and password are required" },
         { status: 400 }

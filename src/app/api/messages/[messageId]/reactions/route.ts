@@ -32,6 +32,14 @@ export async function POST(
       return NextResponse.json({ error: "Message not found" }, { status: 404 });
     }
 
+    // Pristup: clan grupe, odnosno ucesnik privatne poruke
+    if (message.groupId) {
+      const grupa = await db.collection("groups").findOne({ _id: message.groupId, members: userId });
+      if (!grupa) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    } else if (!(message.senderId?.equals?.(userId) || message.receiverId?.equals?.(userId))) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const reactions = message.reactions || [];
     
     // Check if user already reacted with this emoji

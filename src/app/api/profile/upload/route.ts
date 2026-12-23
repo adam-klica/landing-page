@@ -11,8 +11,10 @@ export async function POST(request: NextRequest) {
     const file = formData.get("file") as File;
     if (!file) return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
 
-    if (!file.type.startsWith("image/")) {
-      return NextResponse.json({ error: "File must be an image" }, { status: 400 });
+    const dozvoljeneSlike = ["jpg", "jpeg", "png", "gif", "webp", "avif", "heic", "heif", "bmp"];
+    const ekstenzija = (file.name.split(".").pop() || "").toLowerCase();
+    if (!file.type.startsWith("image/") || file.type.includes("svg") || !dozvoljeneSlike.includes(ekstenzija)) {
+      return NextResponse.json({ error: "File must be an image (jpg, png, gif, webp)" }, { status: 400 });
     }
 
     const maxSize = 10 * 1024 * 1024;

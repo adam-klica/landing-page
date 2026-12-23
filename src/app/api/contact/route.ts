@@ -1,7 +1,9 @@
+import { limitiraj } from "@/lib/rateLimit";
 import { NextRequest, NextResponse } from "next/server";
 import { sendEmail } from "@/lib/email";
 
 export async function POST(request: NextRequest) {
+  { const lim = limitiraj(request, "contact", 8, 3600000); if (lim) return lim; }
   try {
     const { name, email, message } = await request.json();
 

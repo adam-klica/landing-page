@@ -4,6 +4,8 @@ import { AOSInit } from "@/components/AOSInit";
 import { ConditionalHeaderFooter } from "@/components/ConditionalHeaderFooter";
 import { ActivityTracker } from "@/components/ActivityTracker";
 import { VisitorTracker } from "@/components/VisitorTracker";
+import { LangSetter } from "@/components/LangSetter";
+import { OG_IMAGE } from "@/lib/seoMeta";
 import { locales, defaultLocale, localeNames, localeHreflang, type Locale } from "@/lib/i18n";
 
 const BASE_URL =
@@ -42,6 +44,7 @@ export async function generateMetadata({
       description,
       url: `${BASE_URL}/${locale}`,
       locale: locale === "me" ? "sr_Latn_ME" : locale,
+      images: [OG_IMAGE],
     },
   };
 }
@@ -62,6 +65,7 @@ export default async function LocaleLayout({
 
   return (
     <>
+      <LangSetter locale={locale} />
       <ActivityTracker />
       <VisitorTracker />
       <AdminBar />
