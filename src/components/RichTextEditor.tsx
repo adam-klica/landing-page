@@ -7,7 +7,7 @@ import Link from "@tiptap/extension-link";
 import { TextStyle } from "@tiptap/extension-text-style";
 import { Color } from "@tiptap/extension-color";
 import Underline from "@tiptap/extension-underline";
-import { useCallback } from "react";
+import { useCallback, useRef, useState } from "react";
 
 interface RichTextEditorProps {
   value: string;
@@ -88,7 +88,10 @@ export function RichTextEditor({
     editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
   }, [editor]);
 
-  const addImage = useCallback(() => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+
+  const addImageFromUrl = useCallback(() => {
     if (!editor) return;
 
     const url = window.prompt("Image URL");
@@ -97,6 +100,43 @@ export function RichTextEditor({
       editor.chain().focus().setImage({ src: url }).run();
     }
   }, [editor]);
+
+  const openImagePicker = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
+
+  const handleImageFile = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!editor || !file) return;
+
+      if (!file.type.startsWith("image/")) {
+        alert("Please choose an image file (JPG, PNG or WebP).");
+        return;
+      }
+
+      setUploadingImage(true);
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch("/api/media/upload", { method: "POST", body: formData });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.url) {
+          alert(`Image upload failed: ${data.error || res.status}`);
+          return;
+        }
+        const alt = file.name.replace(/\.[^.]+$/, "");
+        editor.chain().focus().setImage({ src: data.url, alt }).run();
+      } catch (error) {
+        console.error("Error uploading image:", error);
+        alert("Image upload failed. Please try again.");
+      } finally {
+        setUploadingImage(false);
+      }
+    },
+    [editor]
+  );
 
   if (!editor) {
     return null;
@@ -236,11 +276,26 @@ export function RichTextEditor({
         </button>
         <button
           type="button"
-          onClick={addImage}
-          title="Image"
+          onClick={openImagePicker}
+          disabled={uploadingImage}
+          title={uploadingImage ? "Uploading image..." : "Upload image from computer"}
         >
-          🖼️
+          {uploadingImage ? "⏳" : "🖼️"}
         </button>
+        <button
+          type="button"
+          onClick={addImageFromUrl}
+          title="Image from URL"
+        >
+          🌐
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          onChange={handleImageFile}
+          style={{ display: "none" }}
+        />
 
         <div className="rte-sep" />
 
