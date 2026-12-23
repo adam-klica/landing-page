@@ -6,9 +6,12 @@ interface ImageUploadProps {
   value: string;
   onChange: (url: string) => void;
   label?: string;
+  hint?: string;
 }
 
-export function ImageUpload({ value, onChange, label = "Featured Image" }: ImageUploadProps) {
+const FEATURED_IMAGE_HINT = "recommended: 1600 × 900 px (16:9), JPG or WebP, up to 500 KB; keep the main subject in the centre";
+
+export function ImageUpload({ value, onChange, label = "Featured Image", hint = FEATURED_IMAGE_HINT }: ImageUploadProps) {
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<string | null>(value || null);
 
@@ -59,6 +62,11 @@ export function ImageUpload({ value, onChange, label = "Featured Image" }: Image
     <div style={{ marginBottom: "1rem" }}>
       <label style={{ display: "block", marginBottom: "0.5rem", fontSize: "14px", fontWeight: "600" }}>
         {label}
+        {hint && (
+          <span style={{ marginLeft: "6px", fontSize: "12px", fontWeight: 400, color: "#666" }}>
+            ({hint})
+          </span>
+        )}
       </label>
       
       {preview && (
