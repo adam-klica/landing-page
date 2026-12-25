@@ -89,12 +89,12 @@ function PostsPageInner() {
     try {
       // Load all posts of the selected type (regardless of locale)
       // This way we can see all posts in CMS and manage them
-      let res = await fetch(`/api/posts?type=${type}&limit=100`);
+      let res = await fetch(`/api/posts?type=${type}&limit=500`);
       let data = await res.json();
       
       if (!data.posts || data.posts.length === 0) {
         // If no posts found, try loading all posts
-        const allRes = await fetch(`/api/posts?type=all&limit=100`);
+        const allRes = await fetch(`/api/posts?type=all&limit=500`);
         const allData = await allRes.json();
         if (allData.posts && allData.posts.length > 0) {
           // Filter posts that match type

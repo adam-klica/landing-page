@@ -3,7 +3,7 @@ import { getCollection } from "@/lib/db";
 import { Post } from "@/models/Post";
 import { autoTranslate, translateHTML } from "@/lib/translate";
 import { type Locale } from "@/lib/i18n";
-import { requireEditor, getCurrentUser } from "@/lib/auth";
+import { requireEditor, getCurrentUser, authErrorResponse } from "@/lib/auth";
 import { ObjectId } from "mongodb";
 
 // GET - Fetch all posts (with optional filtering by type)
@@ -13,8 +13,8 @@ export async function GET(request: NextRequest) {
     const type = searchParams.get("type"); // news, event
     const status = searchParams.get("status"); // null means show all
     const locale = searchParams.get("locale"); // me, en, it, sq
-    const limit = parseInt(searchParams.get("limit") || "100"); // Increased limit for admin
-    const page = parseInt(searchParams.get("page") || "1");
+    const limit = Math.min(Math.max(parseInt(searchParams.get("limit") || "100") || 100, 1), 500); // cap protiv ogromnih upita
+    const page = Math.max(parseInt(searchParams.get("page") || "1") || 1, 1);
     const includeContent = searchParams.get("includeContent") === "true"; // Only include content if explicitly requested
     const skip = (page - 1) * limit;
 
@@ -269,6 +269,8 @@ export async function POST(request: NextRequest) {
       insertedCount: 1,
     });
   } catch (error: any) {
+    const authErr = authErrorResponse(error);
+    if (authErr) return authErr;
     console.error("Error creating post:", error);
     return NextResponse.json(
       { error: error.message || "Failed to create post" },

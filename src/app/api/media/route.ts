@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireEditor } from "@/lib/auth";
+import { requireEditor, authErrorResponse } from "@/lib/auth";
 import { getCollection } from "@/lib/db";
 import { Media } from "@/models/Media";
 
@@ -25,9 +25,8 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ files: formattedFiles });
   } catch (error: any) {
-    if (error.message === "Unauthorized" || error.message.includes("Forbidden")) {
-      return NextResponse.json({ error: error.message }, { status: 403 });
-    }
+    const authErr = authErrorResponse(error);
+    if (authErr) return authErr;
     console.error("Error loading media:", error);
     return NextResponse.json(
       { error: error.message || "Failed to load media" },
