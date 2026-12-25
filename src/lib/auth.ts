@@ -82,3 +82,15 @@ export async function requireEditor(): Promise<JWTPayload> {
   }
   return user;
 }
+
+// Pretvara greske iz requireAuth/requireEditor/requireAdmin u 401/403 (umjesto 500)
+export function authErrorResponse(error: unknown): NextResponse | null {
+  const message = String((error as any)?.message || "");
+  if (message === "Unauthorized") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (message.startsWith("Forbidden")) {
+    return NextResponse.json({ error: message }, { status: 403 });
+  }
+  return null;
+}

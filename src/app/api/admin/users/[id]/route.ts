@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCollection } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdmin, authErrorResponse } from "@/lib/auth";
 import { ObjectId } from "mongodb";
 import { invalidateUser } from "@/lib/userCache";
+
+const VALID_ROLES = ["user", "editor", "moderator", "admin"];
 
 // PUT - Update user (role change)
 export async function PUT(
@@ -10,10 +12,13 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> | { id: string } }
 ) {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
 
     // Handle params as Promise (Next.js 16) or direct object
     const resolvedParams = params instanceof Promise ? await params : params;
+    if (!ObjectId.isValid(resolvedParams.id)) {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    }
 
     const body = await request.json();
     const collection = await getCollection("users");
@@ -23,6 +28,13 @@ export async function PUT(
     };
 
     if (body.role) {
+      if (!VALID_ROLES.includes(body.role)) {
+        return NextResponse.json({ error: "Invalid role" }, { status: 400 });
+      }
+      // Admin ne smije sam sebi oduzeti admin ulogu (zakljucavanje)
+      if (resolvedParams.id === admin.userId && body.role !== "admin") {
+        return NextResponse.json({ error: "You cannot remove your own admin role" }, { status: 400 });
+      }
       update.role = body.role;
     }
 
@@ -51,9 +63,8 @@ export async function PUT(
       },
     });
   } catch (error: any) {
-    if (error.message === "Unauthorized" || error.message.includes("Forbidden")) {
-      return NextResponse.json({ error: error.message }, { status: 403 });
-    }
+    const authErr = authErrorResponse(error);
+    if (authErr) return authErr;
     return NextResponse.json(
       { error: error.message },
       { status: 500 }
@@ -67,10 +78,16 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> | { id: string } }
 ) {
   try {
-    await requireAdmin();
+    const admin = await requireAdmin();
 
     // Handle params as Promise (Next.js 16) or direct object
     const resolvedParams = params instanceof Promise ? await params : params;
+    if (!ObjectId.isValid(resolvedParams.id)) {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    }
+    if (resolvedParams.id === admin.userId) {
+      return NextResponse.json({ error: "You cannot delete your own account" }, { status: 400 });
+    }
 
     const collection = await getCollection("users");
     const result = await collection.deleteOne({
@@ -85,9 +102,8 @@ export async function DELETE(
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
-    if (error.message === "Unauthorized" || error.message.includes("Forbidden")) {
-      return NextResponse.json({ error: error.message }, { status: 403 });
-    }
+    const authErr = authErrorResponse(error);
+    if (authErr) return authErr;
     return NextResponse.json(
       { error: error.message },
       { status: 500 }

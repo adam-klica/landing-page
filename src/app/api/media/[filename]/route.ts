@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdmin, authErrorResponse } from "@/lib/auth";
 import { getCollection } from "@/lib/db";
 
 export async function DELETE(
@@ -27,9 +27,8 @@ export async function DELETE(
       message: "File deleted successfully" 
     });
   } catch (error: any) {
-    if (error.message === "Unauthorized" || error.message.includes("Forbidden")) {
-      return NextResponse.json({ error: error.message }, { status: 403 });
-    }
+    const authErr = authErrorResponse(error);
+    if (authErr) return authErr;
     console.error("Error deleting file:", error);
     return NextResponse.json(
       { error: error.message || "Failed to delete file" },

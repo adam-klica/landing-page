@@ -4,7 +4,7 @@ import { ObjectId } from "mongodb";
 import { Post } from "@/models/Post";
 import { autoTranslate, translateHTML } from "@/lib/translate";
 import { type Locale } from "@/lib/i18n";
-import { requireAdmin, requireEditor, getCurrentUser } from "@/lib/auth";
+import { requireAdmin, requireEditor, getCurrentUser, authErrorResponse } from "@/lib/auth";
 
 // GET - Fetch single post by ID
 export async function GET(
@@ -291,10 +291,15 @@ export async function PUT(
 
     // Find and update all related posts with the same slug (different locales)
     // This ensures all language versions are updated when one is updated
-    const slugToUpdate = body.slug !== undefined ? body.slug : existing.slug;
+    // Srodne verzije (drugi jezici) se traze po STAROM slugu; ako je slug promijenjen, prenosi se i na njih
+    const oldSlug = existing.slug;
+    const slugToUpdate = body.slug !== undefined && isBaseEdit ? body.slug : oldSlug;
     const updatesForAllLocales: any = {
       updatedAt: now,
     };
+    if (isBaseEdit && body.slug !== undefined && body.slug !== oldSlug) {
+      updatesForAllLocales.slug = body.slug;
+    }
 
     // Update shared fields that should be the same across all locales
     if (body.featuredImage !== undefined) updatesForAllLocales.featuredImage = body.featuredImage || "";
@@ -308,7 +313,8 @@ export async function PUT(
     if (body.eventLocation !== undefined) updatesForAllLocales.eventLocation = body.eventLocation || "";
     // Handle republish for all locales
     const isRepublishForAll = body.republish === true && existing.status === "published";
-    if (body.status === "published" || isRepublishForAll) {
+    // publishedAt se mijenja samo pri stvarnom objavljivanju/ponovnom objavljivanju, ne pri svakom snimanju
+    if ((body.status === "published" && existing.status !== "published") || isRepublishForAll) {
       updatesForAllLocales.publishedAt = now;
       // Set publishedBy for all locales when publishing or republishing
       if (update.publishedBy) {
@@ -326,7 +332,7 @@ export async function PUT(
 
     // Update all posts with the same slug (different locales)
     await collection.updateMany(
-      { slug: slugToUpdate, _id: { $ne: postId } },
+      { slug: oldSlug, _id: { $ne: postId } },
       { $set: updatesForAllLocales }
     );
 
@@ -360,6 +366,8 @@ export async function PUT(
       updatedForAllLocales: true,
     });
   } catch (error: any) {
+    const authErr = authErrorResponse(error);
+    if (authErr) return authErr;
     console.error("Error updating post:", error);
     return NextResponse.json(
       { error: error.message || "Failed to update post" },
@@ -436,9 +444,8 @@ export async function DELETE(
   } catch (error: any) {
     console.error("[DELETE] Error deleting post:", error);
     // Handle authentication errors
-    if (error.message === "Unauthorized" || error.message.includes("Forbidden") || error.message.includes("Admin access required")) {
-      return NextResponse.json({ error: error.message }, { status: 403 });
-    }
+    const authErr = authErrorResponse(error);
+    if (authErr) return authErr;
     return NextResponse.json(
       { error: error.message || "Failed to delete post" },
       { status: 500 }
