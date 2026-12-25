@@ -364,8 +364,11 @@ async function translateTextChunk(
     // Try multiple translation services for better reliability.
     // Default behavior: prefer Google GTX (more reliable than public LibreTranslate/MyMemory which rate-limit hard).
     const preferLibre = provider === "libretranslate";
-    const allowGtxFallback =
-      !preferLibre && (process.env.TRANSLATE_ALLOW_GTX_FALLBACK ?? "1") !== "0";
+    // GTX je rezerva i kad je LibreTranslate preferiran (javni libretranslate.com traži API ključ pa uvijek pada)
+    const allowGtxFallback = (process.env.TRANSLATE_ALLOW_GTX_FALLBACK ?? "1") !== "0";
+    // Javni libretranslate.com bez API ključa više ne radi: preskoči ga umjesto 2 pokušaja + čekanja
+    const libreUsable = !!process.env.LIBRETRANSLATE_API_KEY ||
+      (!!process.env.LIBRETRANSLATE_URL && !/(^|\/\/)(www\.)?libretranslate\.com/.test(process.env.LIBRETRANSLATE_URL));
 
     // 1) Preferred provider
     if (!preferLibre) {
@@ -378,7 +381,7 @@ async function translateTextChunk(
     }
 
     // 2) LibreTranslate (public endpoint may rate-limit; keep as fallback unless explicitly preferred)
-    try {
+    if (libreUsable) try {
       const libreUrl = process.env.LIBRETRANSLATE_URL || "https://libretranslate.com/translate";
       const libreApiKey = process.env.LIBRETRANSLATE_API_KEY;
       
