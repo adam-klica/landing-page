@@ -287,6 +287,12 @@ body:not(:has(main[data-chat-page="true"])) {
   }
 }
 
+/* Post content styles - images inserted in the editor must fit the column */
+.post-content img {
+  max-width: 100%;
+  height: auto;
+}
+
 /* Post content styles - bullet lists */
 .post-content ul,
 article .post-content ul,
