@@ -18,6 +18,12 @@ interface RichTextEditorProps {
   stickyToolbar?: boolean;
 }
 
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+function imageFilesFrom(list: FileList | null | undefined): File[] {
+  return Array.from(list || []).filter((f) => f.type.startsWith("image/"));
+}
+
 export function RichTextEditor({
   value,
   onChange,
@@ -26,6 +32,9 @@ export function RichTextEditor({
   editorHeight = 300,
   stickyToolbar = false,
 }: RichTextEditorProps) {
+  // Paste/drop handlers are created before the upload function exists, so they call it through a ref.
+  const insertFilesRef = useRef<(files: File[], pos?: number) => void>(() => {});
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -61,6 +70,23 @@ export function RichTextEditor({
       attributes: {
         class: "prose-editor",
         "data-placeholder": placeholder || "Enter content...",
+      },
+      // Pasted or dragged image files are uploaded to the media library instead of being ignored.
+      handlePaste: (_view, event) => {
+        const files = imageFilesFrom(event.clipboardData?.files);
+        if (files.length === 0) return false;
+        event.preventDefault();
+        insertFilesRef.current(files);
+        return true;
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        if (moved) return false;
+        const files = imageFilesFrom(event.dataTransfer?.files);
+        if (files.length === 0) return false;
+        event.preventDefault();
+        const coords = view.posAtCoords({ left: event.clientX, top: event.clientY });
+        insertFilesRef.current(files, coords?.pos);
+        return true;
       },
     },
   });
@@ -105,29 +131,36 @@ export function RichTextEditor({
     fileInputRef.current?.click();
   }, []);
 
-  const handleImageFile = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      e.target.value = "";
-      if (!editor || !file) return;
+  const uploadAndInsertImages = useCallback(
+    async (files: File[], pos?: number) => {
+      if (!editor || files.length === 0) return;
 
-      if (!file.type.startsWith("image/")) {
-        alert("Please choose an image file (JPG, PNG or WebP).");
+      const rejected = files.filter((f) => !ALLOWED_IMAGE_TYPES.includes(f.type));
+      if (rejected.length > 0) {
+        alert("Please choose an image file (JPG, PNG, WebP or GIF).");
         return;
       }
 
       setUploadingImage(true);
+      let insertAt = pos;
       try {
-        const formData = new FormData();
-        formData.append("file", file);
-        const res = await fetch("/api/media/upload", { method: "POST", body: formData });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.url) {
-          alert(`Image upload failed: ${data.error || res.status}`);
-          return;
+        for (const file of files) {
+          const formData = new FormData();
+          formData.append("file", file);
+          const res = await fetch("/api/media/upload", { method: "POST", body: formData });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.url) {
+            alert(`Image upload failed: ${data.error || res.status}`);
+            return;
+          }
+          const image = { type: "image", attrs: { src: data.url, alt: file.name.replace(/\.[^.]+$/, "") } };
+          if (typeof insertAt === "number") {
+            editor.chain().focus().insertContentAt(insertAt, image).run();
+            insertAt += 1;
+          } else {
+            editor.chain().focus().insertContent(image).run();
+          }
         }
-        const alt = file.name.replace(/\.[^.]+$/, "");
-        editor.chain().focus().setImage({ src: data.url, alt }).run();
       } catch (error) {
         console.error("Error uploading image:", error);
         alert("Image upload failed. Please try again.");
@@ -136,6 +169,17 @@ export function RichTextEditor({
       }
     },
     [editor]
+  );
+
+  insertFilesRef.current = uploadAndInsertImages;
+
+  const handleImageFile = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = "";
+      uploadAndInsertImages(files);
+    },
+    [uploadAndInsertImages]
   );
 
   if (!editor) {
@@ -293,6 +337,7 @@ export function RichTextEditor({
           ref={fileInputRef}
           type="file"
           accept="image/jpeg,image/png,image/webp,image/gif"
+          multiple
           onChange={handleImageFile}
           style={{ display: "none" }}
         />
@@ -357,6 +402,13 @@ export function RichTextEditor({
         }
         .ProseMirror {
           min-height: ${editorHeight}px;
+        }
+        .ProseMirror img {
+          max-width: 100%;
+          height: auto;
+        }
+        .ProseMirror img.ProseMirror-selectednode {
+          outline: 2px solid var(--abgc-primary, #0b5cad);
         }
         .ProseMirror ul {
           list-style: none !important;
